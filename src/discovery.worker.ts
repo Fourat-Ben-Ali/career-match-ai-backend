@@ -1,3 +1,4 @@
+import { loadTunisia, publishTunisia } from './tunisia-sync';
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { mapPosting } from './greenhouse';
@@ -35,7 +36,7 @@ export class DiscoveryWorker implements OnModuleInit, OnModuleDestroy {
         await this.db
           .query(`INSERT INTO discovery_runs(user_id,sources,status,live,slot)
  SELECT s.user_id,s.sources,'queued',true,s.frequency||'-'||date_trunc(case when s.frequency='daily' then 'day' else 'week' end,now() AT TIME ZONE s.timezone)::date::text FROM discovery_sources s JOIN job_preferences p USING(user_id)
- WHERE s.scheduled AND 'greenhouse'=ANY(s.sources) AND s.frequency IN ('daily','weekly') AND p.data#>>'{discovery,enabled}'='true' AND p.data#>>'{discovery,frequency}'<>'never' AND jsonb_array_length(p.data->'jobTitles')>0 AND extract(hour from now() AT TIME ZONE s.timezone)>=8 ON CONFLICT DO NOTHING`);
+ WHERE s.scheduled AND s.sources && ARRAY['greenhouse','tunisia']::text[] AND s.frequency IN ('daily','weekly') AND p.data#>>'{discovery,enabled}'='true' AND p.data#>>'{discovery,frequency}'<>'never' AND jsonb_array_length(p.data->'jobTitles')>0 AND extract(hour from now() AT TIME ZONE s.timezone)>=8 ON CONFLICT DO NOTHING`);
       }
       await this.db.query(
         "UPDATE discovery_runs SET status=CASE WHEN attempts>=3 THEN 'failed' ELSE 'queued' END,failure='Interrupted run',finished_at=now() WHERE status='running' AND claimed_at<now()-interval '3 minutes'",
@@ -46,7 +47,11 @@ export class DiscoveryWorker implements OnModuleInit, OnModuleDestroy {
       if (!run) return;
       try {
         let jobs: ReturnType<typeof mapPosting>[] = [];
-        if (run.live) {
+        const tn =
+          run.live && run.sources.includes('tunisia')
+            ? await loadTunisia()
+            : null;
+        if (run.live && !tn) {
           const response = await fetch(endpoint, {
             signal: AbortSignal.timeout(30000),
             redirect: 'error',
@@ -67,7 +72,8 @@ export class DiscoveryWorker implements OnModuleInit, OnModuleDestroy {
             [run.id],
           );
           if (!active.length) return;
-          if (run.live) {
+          if (tn) await publishTunisia(tx, tn);
+          else if (run.live) {
             await tx.query('SELECT pg_advisory_xact_lock(817311)');
             await tx.query(
               `UPDATE job_opportunities SET data=data||'{"active":false}'::jsonb WHERE data->>'source'='Greenhouse' AND NOT(id=ANY($1::text[]))`,
@@ -79,16 +85,22 @@ export class DiscoveryWorker implements OnModuleInit, OnModuleDestroy {
             );
           }
           await tx.query(
-            "UPDATE discovery_runs SET status='completed',finished_at=now(),result_count=$2,failure=null WHERE id=$1",
+            "UPDATE discovery_runs SET status='completed',finished_at=now(),result_count=$2,failure=$3 WHERE id=$1",
             [
               run.id,
               run.live
-                ? jobs.filter((j) => j.active).length
+                ? tn
+                  ? tn.jobs.length
+                  : jobs.filter((j) => j.active).length
                 : (
                     await tx.query(
                       "SELECT count(*)::int AS total FROM job_opportunities WHERE is_sample AND data->>'active' IS DISTINCT FROM 'false'",
                     )
                   )[0].total,
+              tn?.failed.length
+                ? 'Refresh incomplete. Kept previous listings for ' +
+                  tn.failed.join(', ')
+                : null,
             ],
           );
         });
@@ -102,7 +114,9 @@ export class DiscoveryWorker implements OnModuleInit, OnModuleDestroy {
             'discovery',
             'Discovery complete',
             run.live
-              ? 'Canonical listings refreshed.'
+              ? tn
+                ? 'Tunisia listings refreshed.'
+                : 'Canonical listings refreshed.'
               : 'Sample run completed.',
           );
       } catch {

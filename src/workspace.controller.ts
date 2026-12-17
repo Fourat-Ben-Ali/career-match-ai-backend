@@ -28,6 +28,7 @@ import { CurrentUser } from './auth/current-user.decorator';
 import type { AuthenticatedUser as User } from './auth/current-user.decorator';
 import { NotificationsService } from './notifications/notifications.service';
 const categories = [
+  'tunisia',
   'greenhouse',
   'company-sites',
   'job-platforms',
@@ -135,7 +136,12 @@ export class WorkspaceController {
     return (
       await this.db.query(
         "INSERT INTO discovery_runs(user_id,sources,status,live) VALUES($1,$2,'queued',$3) RETURNING id,status,live",
-        [u.id, config.sources, config.sources.includes('greenhouse')],
+        [
+          u.id,
+          config.sources,
+          config.sources.includes('greenhouse') ||
+            config.sources.includes('tunisia'),
+        ],
       )
     )[0];
   }

@@ -1,3 +1,4 @@
+import { extractSkills } from '../greenhouse';
 export type Extraction = {
   needsOcr?: boolean;
   status: 'ready' | 'locked' | 'unreadable' | 'empty' | 'limit';
@@ -122,10 +123,11 @@ export function suggestions(text: string) {
 }
 
 export function aiTask(text: string) {
+  const terms = extractSkills(text);
   return {
     instructions:
-      'Extract only explicit CV facts. Copy exact substrings from the input. One item per skill. For experience use job title as value and employer as organization. For education use qualification and school. For other kinds use empty organization. Never infer dates, seniority or missing facts. Omit unknowns. Return at most 10 items.',
-    input: { text },
+      'Select at most ten relevant professional skills from these terms. Copy each exactly with kind skill and empty organization.',
+    input: { text: terms.join(', ') },
     schema: {
       type: 'object',
       additionalProperties: false,
@@ -139,7 +141,7 @@ export function aiTask(text: string) {
             additionalProperties: false,
             required: ['kind', 'value', 'organization'],
             properties: {
-              kind: { type: 'string', enum: fields },
+              kind: { type: 'string', enum: ['skill'] },
               value: { type: 'string' },
               organization: { type: 'string' },
             },
@@ -166,6 +168,7 @@ export function aiTask(text: string) {
           typeof item.organization !== 'string'
         )
           throw new Error();
+        if (item.kind !== 'skill' || !terms.includes(item.value)) continue;
         const pair = ['education', 'experience'].includes(item.kind);
         const value = normalize(item.value),
           organization = normalize(item.organization);

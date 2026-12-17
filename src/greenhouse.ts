@@ -37,37 +37,7 @@ export function mapPosting(item: Posting) {
       : bullets
           .filter((s) => /experience|knowledge|degree|proficien/i.test(s))
           .slice(0, 6);
-  const skills = [
-    'Python',
-    'Linux',
-    'Kubernetes',
-    'React',
-    'SQL',
-    'Go',
-    'Rust',
-    'TypeScript',
-    'Docker',
-    'AWS',
-    'JavaScript',
-    'Ubuntu',
-    'OpenStack',
-    'Java',
-    'Sales',
-    'Marketing',
-    'Finance',
-    'Accounting',
-    'Security',
-    'Cloud',
-    'Design',
-    'Support',
-    'Management',
-    'Networking',
-    'QA',
-  ].filter((s) =>
-    new RegExp('\\b' + s + '\\b', s === 'Go' ? '' : 'i').test(
-      item.title + ' ' + description,
-    ),
-  );
+  const skills = extractSkills(item.title + ' ' + description);
   return {
     id: 'greenhouse-canonical-' + item.id,
     externalId: String(item.id),
@@ -98,4 +68,53 @@ export function mapPosting(item: Posting) {
     qualifications,
     responsibilities: bullets.slice(0, 3),
   };
+}
+
+export function extractSkills(text: string) {
+  const skills = [
+    'Python',
+    'Embedded',
+    'Firmware',
+    'STM32',
+    'FreeRTOS',
+    'AUTOSAR',
+    'ARM',
+    'LIN',
+    'SPI',
+    'UART',
+    'I2C',
+    'Yocto',
+    'Linux',
+    'Kubernetes',
+    'React',
+    'SQL',
+    'Go',
+    'Rust',
+    'TypeScript',
+    'Docker',
+    'AWS',
+    'JavaScript',
+    'Ubuntu',
+    'OpenStack',
+    'Java',
+    'Sales',
+    'Marketing',
+    'Finance',
+    'Accounting',
+    'Security',
+    'Cloud',
+    'Design',
+    'Support',
+    'Management',
+    'Networking',
+    'QA',
+  ].filter((s) =>
+    new RegExp(
+      '\\b' + s + '\\b',
+      ['Go', 'LIN', 'ARM'].includes(s) ? '' : 'i',
+    ).test(text),
+  );
+  if (/\bCAN\b/.test(text)) skills.push('CAN');
+  if (/\bC\+\+/.test(text)) skills.push('C++');
+  return skills;
 }

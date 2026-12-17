@@ -1,3 +1,4 @@
+import { inMarket } from './market';
 import { titleFit } from './search';
 import { searchFor, locations as splitLocations } from './search';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -215,7 +216,8 @@ export class OpportunitiesService implements OnModuleInit {
         ? new Set(await this.bookmarkIds(userId))
         : null;
     const preferred = query.preferred === 'true';
-    const available = all
+    const market = query.market ?? String(savedPreferences?.market ?? 'all');
+    const scoped = all
       .filter(
         (row) =>
           row.data.active !== false &&
@@ -223,6 +225,11 @@ export class OpportunitiesService implements OnModuleInit {
           ((!preferred && query.live !== 'true') || !row.isSample),
       )
       .map((row) => row.data as unknown as OpportunityData)
+      .filter(
+        (item) =>
+          market === 'all' || (item.sourceUrl && inMarket(item, market)),
+      );
+    const available = scoped
       .map((item) => ({ ...item, titleFit: titleFit(item, savedPreferences) }))
       .filter((item) => !preferred || item.titleFit > 0);
     const locations = Array.from(
@@ -280,6 +287,8 @@ export class OpportunitiesService implements OnModuleInit {
       limit,
       page,
       total: filtered.length,
+      market,
+      marketTotal: scoped.length,
       locations,
     };
   }
@@ -311,9 +320,15 @@ export class OpportunitiesService implements OnModuleInit {
     const active: Record<string, boolean> = {
       roleTitle: !!(data.jobTitles as string[]).length,
       location: !!(data.locations as string[]).length,
-      contractType: !!(data.contractTypes as string[]).length,
-      workMode: !!(data.workModes as string[]).length,
-      experienceLevel: data.experienceLevel !== 'any',
+      contractType:
+        opportunity.contractType !== 'unknown' &&
+        !!(data.contractTypes as string[]).length,
+      workMode:
+        opportunity.workMode !== 'unknown' &&
+        !!(data.workModes as string[]).length,
+      experienceLevel:
+        opportunity.experienceLevel !== 'unknown' &&
+        data.experienceLevel !== 'any',
       salaryRange:
         !!opportunity.salaryRange &&
         (range.minAnnual !== null || range.maxAnnual !== null),

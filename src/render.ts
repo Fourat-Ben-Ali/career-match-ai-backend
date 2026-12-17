@@ -28,16 +28,44 @@ function escapeTex(value: string) {
 }
 export function source(
   d: Record<string, string>,
-  template: { id: string; source?: string },
+  template: { id: string; source?: string; language?: string },
 ) {
+  const headings =
+    template.language === 'fr'
+      ? {
+          summary: 'Profil',
+          skills: 'Compétences',
+          experienceHighlights: 'Expérience professionnelle',
+          educationHighlights: 'Formation',
+          projects: 'Projets',
+          certificationHighlights: 'Certifications',
+          languages: 'Langues',
+        }
+      : labels;
+  const classic = template.id === 'builtin-classic',
+    technical = template.id === 'builtin-technical';
+  const sections = Object.keys(headings).filter((k) => d[k]?.trim());
+  if (technical)
+    sections.sort((a, b) => Number(b === 'skills') - Number(a === 'skills'));
+  const contacts = ['email', 'phone', 'location']
+    .filter((k) => d[k]?.trim())
+    .map((k) => escapeTex(d[k]))
+    .join(' \\enspace\\textperiodcentered\\enspace ');
   const body = [
-    '{\\LARGE\\bfseries ' + escapeTex(d.fullName) + '}\\par',
-    ...['headline', 'location', 'email', 'phone']
-      .filter((k) => d[k])
-      .map((k) => escapeTex(d[k]) + '\\par'),
-    ...Object.keys(labels)
-      .filter((k) => d[k])
-      .map((k) => '\\section*{' + labels[k] + '}\n' + escapeTex(d[k])),
+    '{\\Huge\\bfseries ' + escapeTex(d.fullName) + '\\par}',
+    d.headline ? '\\smallskip{\\large ' + escapeTex(d.headline) + '\\par}' : '',
+    '\\medskip{\\small ' + contacts + '\\par}',
+    ...sections.map(
+      (k) =>
+        '\\section*{' +
+        headings[k] +
+        '}\n' +
+        d[k]
+          .split(/\r?\n/)
+          .filter((v) => v.trim())
+          .map((v) => escapeTex(v.trim()) + '\\par')
+          .join('\n\\smallskip\n'),
+    ),
   ].join('\n');
   if (template.source) {
     const marker = /^ *% *CAREERMATCH_BODY *\r?$/m;
@@ -47,19 +75,27 @@ export function source(
       );
     return template.source.replace(marker, () => body);
   }
-  const font =
-    template.id === 'builtin-classic'
-      ? 'rm'
-      : template.id === 'builtin-technical'
-        ? 'tt'
-        : 'sf';
-  return (
-    '\\documentclass[11pt]{article}\n\\usepackage[T1]{fontenc}\n\\usepackage[margin=22mm]{geometry}\n\\renewcommand{\\familydefault}{\\' +
-    font +
-    'default}\n\\setlength{\\parindent}{0pt}\n\\begin{document}\n' +
-    body +
-    '\n\\end{document}\n'
-  );
+  const color = classic ? '273043' : technical ? '244F86' : '096B60';
+  const font = classic ? 'rm' : 'sf';
+  return [
+    '\\documentclass[a4paper,11pt]{article}',
+    '\\usepackage[T1]{fontenc}',
+    '\\usepackage{helvet,mathptmx,courier}',
+    '\\usepackage[margin=19mm]{geometry}',
+    '\\usepackage{xcolor}',
+    '\\input{glyphtounicode}\\pdfgentounicode=1',
+    '\\definecolor{accent}{HTML}{' + color + '}',
+    '\\renewcommand{\\familydefault}{\\' + font + 'default}',
+    '\\setlength{\\parindent}{0pt}\\setlength{\\emergencystretch}{3em}',
+    '\\pagestyle{empty}\\raggedright\\linespread{1.08}',
+    '\\makeatletter\\renewcommand\\section{\\@startsection{section}{1}{0pt}{13pt}{5pt}{\\color{accent}\\large\\bfseries' +
+      (technical ? '\\ttfamily' : '') +
+      '}}\\makeatother',
+    '\\begin{document}',
+    '{\\color{accent}\\rule{\\linewidth}{1.8pt}}\\par\\medskip',
+    body,
+    '\\end{document}',
+  ].join('\n');
 }
 let active = false;
 export async function compile(tex: string) {

@@ -23,6 +23,15 @@ export function locations(value: string) {
 }
 const aliases = new Map(
   Object.entries({
+    logiciel: 'software',
+    logiciels: 'software',
+    embarque: 'embedded',
+    embarquee: 'embedded',
+    embarques: 'embedded',
+    embedded: 'embedded',
+    embeded: 'embedded',
+    tunisie: 'tunisia',
+    تونس: 'tunisia',
     js: 'javascript',
     ts: 'typescript',
     nodejs: 'node',
@@ -159,6 +168,14 @@ export function titleFit(
     if (!terms.length) continue;
     for (const title of [job.title, ...job.relatedTitles]) {
       const tokens = words(title);
+      if (
+        adjacent &&
+        terms.includes('embedded') &&
+        tokens.includes('firmware') &&
+        tokens.some((t) => ['engineer', 'developer'].includes(t)) &&
+        terms.some((t) => ['engineer', 'developer', 'en'].includes(t))
+      )
+        best = Math.max(1, best);
       const hits = terms.map((term, i) =>
         tokens.some(
           (word) =>

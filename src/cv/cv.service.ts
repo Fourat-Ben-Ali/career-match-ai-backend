@@ -122,7 +122,9 @@ export class CvService {
     const result = await this.cached(userId, id);
     if (!result?.text || !dto.text.trim() || !result.text.includes(dto.text))
       throw new BadRequestException('Select an excerpt from this CV.');
-    return this.ai.generate(userId, dto.consent, aiTask(dto.text));
+    const task = aiTask(dto.text);
+    if (!task.input.text) return [];
+    return this.ai.generate(userId, dto.consent, task);
   }
   async saveCorrections(userId: string, id: string, dto: CvCorrectionsDto) {
     const record = await this.getFile(userId, id);

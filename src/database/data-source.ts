@@ -1,3 +1,4 @@
+import { GeneralCv1740000000009 } from './migrations/1740000000009-GeneralCv';
 import 'dotenv/config';
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
@@ -50,6 +51,7 @@ export default new DataSource({
     AiUsage1740000000006,
     CvExtraction1740000000007,
     Integration1740000000008,
+    GeneralCv1740000000009,
   ],
   synchronize: false,
 });

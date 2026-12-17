@@ -25,6 +25,20 @@ describe('Career workflow', () => {
   it('rejects a malformed feed entry', () => {
     expect(() => mapPosting({ ...raw, content: '' })).toThrow();
   });
+  it('renders French headings without translating facts', () => {
+    const tex = source(
+      {
+        fullName: 'Amel',
+        skills: 'C++',
+        experienceHighlights: 'Développement STM32',
+      },
+      { id: 'builtin-technical', language: 'fr' },
+    );
+    expect(tex).toContain('Compétences');
+    expect(tex).toContain('Expérience professionnelle');
+    expect(tex).toContain('Développement STM32');
+    expect(tex).not.toContain('Formation');
+  });
   it('escapes candidate text in built-in and personal documents', () => {
     const draft = { fullName: 'A & B', summary: '50% $5 #1' };
     for (const template of [

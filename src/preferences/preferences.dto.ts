@@ -52,6 +52,7 @@ export class DiscoverySettingsDto {
 }
 
 export class JobPreferencesDto {
+  @IsOptional() @IsIn(['all', 'tn', 'tn-remote', 'regional']) market?: string;
   @IsArray()
   @ArrayMaxSize(30)
   @IsString({ each: true })

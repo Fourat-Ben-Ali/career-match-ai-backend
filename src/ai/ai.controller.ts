@@ -1,3 +1,5 @@
+import { supported } from './privacy';
+import { CvReviewRequest, reviewTask } from './review';
 import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { IsBoolean, IsString, MaxLength, Matches } from 'class-validator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -18,12 +20,18 @@ export class AiController {
   @Get('status') status() {
     return this.ai.status();
   }
+  @Post('cv-review') review(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CvReviewRequest,
+  ) {
+    return this.ai.generate(user.id, dto.consent, reviewTask(dto));
+  }
   @Post('resume-summary') summary(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: SummaryRequest,
   ) {
     return this.ai.generate(user.id, dto.consent, {
-      input: { role: dto.role, skills: dto.skills, summary: dto.summary },
+      input: { skills: dto.skills, summary: dto.summary },
       instructions:
         'Write a concise resume summary of up to three sentences in the language of the original summary. Use only supplied skills and summary facts. The role is a target, never evidence of experience. Never invent dates, metrics, qualifications or employers.',
       schema: {
@@ -34,7 +42,12 @@ export class AiController {
         required: ['summary'],
         additionalProperties: false,
       },
-      validate: validateSummary,
+      validate: (value) => {
+        const result = validateSummary(value);
+        if (!supported(result.summary, dto.summary + ' ' + dto.skills))
+          throw Error();
+        return result;
+      },
     });
   }
 }

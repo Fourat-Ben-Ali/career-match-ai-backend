@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   IsIn,
+  IsOptional,
   IsDateString,
   Matches,
   Equals,
@@ -43,6 +44,7 @@ class Handoff {
   @Matches(/^\d{4}-\d\d-\d\d$/) @IsDateString({ strict: true }) date!: string;
 }
 class Save {
+  @IsOptional() @IsIn(['en', 'fr']) language?: string;
   @IsObject() draft!: Record<string, string>;
   @IsBoolean() approve!: boolean;
 }
@@ -84,7 +86,7 @@ export class CareerController {
       const [file] = await tx.query(
         type === 'cvs'
           ? 'SELECT file_name AS label FROM cv_documents WHERE user_id=$1 AND id::text=$2'
-          : "SELECT draft->>'fullName' AS label FROM resume_versions WHERE user_id=$1 AND id::text=$2 AND job_id=$3 AND approved_at IS NOT NULL",
+          : "SELECT draft->>'fullName' AS label FROM resume_versions WHERE user_id=$1 AND id::text=$2 AND (job_id=$3 OR job_id IS NULL) AND approved_at IS NOT NULL",
         type === 'cvs' ? [u.id, id] : [u.id, id, b.job],
       );
       if (!file)
@@ -209,7 +211,22 @@ export class CareerController {
       !isEmail(d.email)
     )
       throw new BadRequestException('Check all résumé fields.');
-    const { profile, job } = await this.context(u, d.targetOpportunityId);
+    const general = d.targetOpportunityId === 'general';
+    const { profile, job } = general
+      ? {
+          profile: (
+            await this.db.query(
+              'SELECT data FROM candidate_profiles WHERE user_id=$1',
+              [u.id],
+            )
+          )[0]?.data,
+          job: { title: b.language === 'fr' ? 'CV général' : 'General CV' },
+        }
+      : await this.context(u, d.targetOpportunityId);
+    if (!profile)
+      throw new BadRequestException(
+        'Save your profile before generating a CV.',
+      );
     const template = [
       'builtin-modern-minimal',
       'builtin-classic',
@@ -226,14 +243,22 @@ export class CareerController {
     return (
       await this.db.query(
         'INSERT INTO resume_versions(user_id,job_id,job,profile,template,draft,approved_at) VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $7 THEN now() END) RETURNING id',
-        [u.id, d.targetOpportunityId, job, profile, template, d, b.approve],
+        [
+          u.id,
+          general ? null : d.targetOpportunityId,
+          job,
+          profile,
+          { ...template, language: b.language ?? 'en' },
+          d,
+          b.approve,
+        ],
       )
     )[0];
   }
   @Get('resumes')
   list(@CurrentUser() u: User) {
     return this.db.query(
-      "SELECT id,job_id,job->>'title' AS title,created_at,approved_at,pdf IS NOT NULL AS ready FROM resume_versions WHERE user_id=$1 ORDER BY created_at DESC",
+      "SELECT id,job_id,template->>'language' AS language,job->>'title' AS title,created_at,approved_at,pdf IS NOT NULL AS ready FROM resume_versions WHERE user_id=$1 ORDER BY created_at DESC",
       [u.id],
     );
   }
@@ -248,6 +273,16 @@ export class CareerController {
     );
     if (!v) throw new NotFoundException();
     return v.draft;
+  }
+  @Get('resumes/:id/source')
+  @Header('Cache-Control', 'private, no-store')
+  async latex(@CurrentUser() u: User, @Param('id', ParseUUIDPipe) id: string) {
+    const [v] = await this.db.query(
+      'SELECT draft,template FROM resume_versions WHERE user_id=$1 AND id=$2 AND approved_at IS NOT NULL',
+      [u.id, id],
+    );
+    if (!v) throw new NotFoundException();
+    return { text: source(v.draft, v.template) };
   }
   @Get('resumes/:id/file')
   @Header('Cache-Control', 'private, no-store')

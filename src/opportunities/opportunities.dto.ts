@@ -9,6 +9,7 @@ import {
 import { Type } from 'class-transformer';
 
 export class ListOpportunitiesQuery {
+  @IsOptional() @IsIn(['all', 'tn', 'tn-remote', 'regional']) market?: string;
   @IsOptional()
   @IsString()
   @MaxLength(200)

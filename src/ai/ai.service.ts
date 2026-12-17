@@ -1,3 +1,4 @@
+import { privacyFilter } from './privacy';
 import {
   Injectable,
   ForbiddenException,
@@ -42,7 +43,14 @@ export class AiService {
     const { enabled, model, dailyLimit } = this.status();
     if (!enabled)
       throw new ServiceUnavailableException('Local AI is disabled.');
-    const content = JSON.stringify(task.input);
+    const [identity] = await this.db.query(
+      'SELECT u.first_name,u.last_name,u.email,p.data FROM users u LEFT JOIN candidate_profiles p ON p.user_id=u.id WHERE u.id=$1',
+      [owner],
+    );
+    const filter = privacyFilter(identity ?? {});
+    const content = JSON.stringify(task.input, (_, v: unknown) =>
+      typeof v === 'string' ? filter(v) : v,
+    );
     if (Buffer.byteLength(content) > 6000)
       throw new BadRequestException(
         'Shorten the summary or skills list first.',
@@ -96,7 +104,12 @@ export class AiService {
         typeof data.message?.content !== 'string'
       )
         throw new Error();
-      return task.validate(JSON.parse(data.message.content));
+      return task.validate(
+        JSON.parse(data.message.content, (_, v: unknown) => {
+          if (typeof v === 'string' && filter(v) !== v.trim()) throw Error();
+          return v;
+        }),
+      );
     } catch (error) {
       if (signal.aborted)
         throw new GatewayTimeoutException(

@@ -33,6 +33,34 @@ describe('local AI', () => {
     ).rejects.toMatchObject({ status: 503 });
     expect(query).not.toHaveBeenCalled();
   });
+  it('removes known identifiers before calling Ollama and rejects returned contacts', async () => {
+    query
+      .mockResolvedValueOnce([
+        {
+          first_name: 'Ada',
+          data: { experience: [{ company: 'Example Labs' }] },
+        },
+      ])
+      .mockResolvedValue([{ requests: 1 }]);
+    const call = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({
+          done: true,
+          message: {
+            content: JSON.stringify({ summary: 'contact@example.org' }),
+          },
+        }),
+      );
+    await expect(
+      service().generate('u', true, {
+        ...task,
+        input: { summary: 'Ada Example Labs +216 22 333 444 SQL' },
+      }),
+    ).rejects.toMatchObject({ status: 502 });
+    expect(call.mock.calls[0][1]?.body).not.toMatch(/Ada|Example Labs|333/);
+    expect(call.mock.calls[0][1]?.body).toContain('SQL');
+  });
   it('stops at the daily cap', async () => {
     query.mockResolvedValue([]);
     const call = jest.spyOn(global, 'fetch');
