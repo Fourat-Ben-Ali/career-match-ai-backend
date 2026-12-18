@@ -4,7 +4,7 @@ Le périmètre de la soutenance est le générateur de CV assisté par Ollama. L
 
 **P0** correspond aux exigences et aux livrables de remise. **P1** couvre la qualité et la préparation de la soutenance. **P2** correspond aux extensions qui peuvent être présentées si le parcours principal est prêt.
 
-Le backend passe la vérification TypeScript et ses 47 tests automatisés. Les scénarios qui mobilisent le navigateur et le modèle réel restent à rejouer pour la remise.
+Le backend passe la vérification TypeScript et ses 48 tests automatisés. Une session en navigateur avec Ollama a validé le résumé, son application et son annulation sur un profil fictif.
 
 ## P0 — Exigences et livrables
 
@@ -12,10 +12,10 @@ Le backend passe la vérification TypeScript et ses 47 tests automatisés. Les s
 | --- | --- | --- | --- |
 | AC-01 | Empêcher l’envoi de données personnelles brutes à Ollama | Validé par les tests de transport. Les requêtes envoient uniquement des termes issus du catalogue serveur. | Vérifier le corps HTTP complet, y compris le schéma JSON, pour le résumé, les expériences, les projets, l’import PDF et l’analyse d’offre. Les fixtures couvrent les tiers inconnus, employeurs, établissements, coordonnées, dates, adresses et identifiants. |
 | AC-02 | Vérifier les affirmations avant affichage | Implémenté et testé en français et en anglais. Les suggestions qui introduisent un métier, un chiffre, une compétence ou un terme de fond absent sont écartées. | Rejouer le cas développeur visant un poste comptable et les cas de compétences et de résultats inventés. La comparaison et l’approbation restent explicites. |
-| AC-03 | Valider la sortie structurée du résumé | Implémenté et testé. Trois phrases distinctes, mots-clés issus du profil et refus des champs inattendus. | Tester aussi un profil avec trop peu de termes reconnus. Le serveur demande un complément avant de consommer le quota. |
+| AC-03 | Valider la sortie structurée du résumé | Implémenté et testé. Trois phrases distinctes, mots-clés issus du profil et refus des champs inattendus. Après rejet du texte généré, le résumé de secours peut reprendre trois compétences vérifiées. | Tester aussi un profil avec trop peu de termes reconnus. Le serveur demande un complément avant de consommer le quota. |
 | AC-04 | Vérifier les erreurs de bout en bout | Tests backend et Chromium avec erreurs HTTP simulées. | Tester 403, 429, 502, 503 et 504. Le message correspondant est visible, le bouton est réactivé et le brouillon reste éditable. Ollama local fonctionne sans clé API. |
 | AC-05 | Préparer un dépôt source reproductible | Vérifié dans deux clones temporaires. Les 10 migrations PostgreSQL, le démarrage NestJS, la compilation et les tests navigateur sont passés. | Utiliser les branches de remise des deux dépôts. Relancer les étapes des README avec ses propres variables d’environnement. |
-| AC-06 | Rédiger le rapport technique | À finaliser. | Présenter l’architecture React, NestJS, PostgreSQL et Ollama, le flux des données, les choix de modèles et d’API, les prompts, la validation, les tests et leurs limites. Ajouter captures sur données fictives et références aux commits. |
+| AC-06 | Rédiger le rapport technique | Rapport Word rédigé. Couverture et contributions à compléter. | Présenter l’architecture React, NestJS, PostgreSQL et Ollama, le flux des données, les choix de modèles et d’API, les prompts, la validation, les tests et leurs limites. Ajouter captures sur données fictives et références aux commits. |
 | AC-07 | Préparer la démonstration dans le navigateur | Parcours à rejouer sur l’état final. | Avec un profil fictif, saisir le parcours, générer le brouillon, obtenir une suggestion, l’appliquer puis l’annuler, approuver et exporter le PDF. Présenter un cas d’échec et vérifier que le brouillon reste accessible. Terminer en 15 minutes. |
 | AC-08 | Documenter le modèle et les prompts | Prompt et configuration présents dans le code. | Présenter le modèle utilisé pendant la démo, un exemple réel de prompt et son entrée filtrée, le JSON reçu, les règles de validation et la décision d’affichage. |
 

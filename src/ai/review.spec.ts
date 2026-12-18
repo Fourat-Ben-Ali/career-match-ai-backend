@@ -90,3 +90,13 @@ it('refuses additional fields and asks for more evidence when terms are missing'
     /Add at least two/,
   );
 });
+
+it('builds a safe three-sentence summary when the model prose fails', () => {
+  const result = reviewTask(dto).validate({
+    summary: 'I managed a finance team.',
+    skills: 'Linux, Python, C++',
+  });
+  expect(result.summary).toBe(
+    'My skills include Linux. My profile also lists Python. I have skills in C++.',
+  );
+});

@@ -1,3 +1,4 @@
+import { extractSkills } from '../greenhouse';
 import { groundedText } from './privacy';
 import {
   exactRecord,
@@ -20,6 +21,31 @@ export class CvReviewRequest {
   @IsString() @MaxLength(3000) excerpt!: string;
 }
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
+function summaryFromSkills(skills: string[], language: 'en' | 'fr') {
+  const recognized = skills.filter((skill) =>
+    extractSkills(skill).some(
+      (term) => term.toLowerCase() === skill.toLowerCase(),
+    ),
+  );
+  const [first, second, third] = recognized;
+  if (!first || !second || !third) return;
+  return language === 'fr'
+    ? 'Mes compétences incluent ' +
+        first +
+        '. Mon profil comprend aussi ' +
+        second +
+        '. Je dispose également de compétences en ' +
+        third +
+        '.'
+    : 'My skills include ' +
+        first +
+        '. My profile also lists ' +
+        second +
+        '. I have skills in ' +
+        third +
+        '.';
+}
+
 export function reviewTask(dto: CvReviewRequest) {
   const overview = dto.focus === 'overview';
   const evidence = overview
@@ -69,6 +95,7 @@ export function reviewTask(dto: CvReviewRequest) {
     validate(value: unknown) {
       const data = exactRecord(value, Object.keys(limits));
       const out: Record<string, string> = {};
+      let verifiedKeywords: string[] = [];
       const numbers = new Set(evidence.match(/\d+(?:[.,]\d+)?%?/g));
       for (const [key, limit] of Object.entries(limits)) {
         const raw = data[key];
@@ -91,9 +118,8 @@ export function reviewTask(dto: CvReviewRequest) {
             .filter(Boolean);
           let order: string[];
           try {
-            order = matchKeywords(text.split(','), dto.skills).map((skill) =>
-              skill.toLowerCase(),
-            );
+            verifiedKeywords = matchKeywords(text.split(','), dto.skills);
+            order = verifiedKeywords.map((skill) => skill.toLowerCase());
           } catch {
             continue;
           }
@@ -122,6 +148,15 @@ export function reviewTask(dto: CvReviewRequest) {
                   : 'What specific example can you add to your CV?'
                 : text;
         }
+      }
+      if (overview && !out.summary) {
+        const fallback = summaryFromSkills(verifiedKeywords, dto.language);
+        if (
+          fallback &&
+          fallback !== clean(dto.summary) &&
+          threeSentences(fallback, dto.language)
+        )
+          out.summary = fallback;
       }
       if (!Object.keys(out).length) throw Error();
       return out;
