@@ -34,7 +34,6 @@ it('separates targets and candidate evidence', () => {
     task.validate({
       headline: 'Accountant',
       summary: 'Expert en comptabilité et finance',
-      tip: 'AWS ?',
     }),
   ).toThrow();
 });

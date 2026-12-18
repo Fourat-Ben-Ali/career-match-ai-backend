@@ -1,4 +1,4 @@
-import { privacyFilter } from './privacy';
+import { privacyFilter, projectOllamaInput } from './privacy';
 import {
   Injectable,
   ForbiddenException,
@@ -14,6 +14,7 @@ export interface StructuredTask<T> {
   instructions: string;
   input: Record<string, string>;
   schema: Record<string, unknown>;
+  checkFacts?: (facts: Record<string, string>) => void;
   validate: (output: unknown) => T;
 }
 @Injectable()
@@ -48,13 +49,13 @@ export class AiService {
       [owner],
     );
     const filter = privacyFilter(identity ?? {});
-    const content = JSON.stringify(task.input, (_, v: unknown) =>
-      typeof v === 'string' ? filter(v) : v,
-    );
-    if (Buffer.byteLength(content) > 6000)
+    const facts = projectOllamaInput(task.input, filter);
+    if (!Object.keys(facts).length)
       throw new BadRequestException(
-        'Shorten the summary or skills list first.',
+        'No recognized professional terms in this section.',
       );
+    task.checkFacts?.(facts);
+    const content = JSON.stringify(facts);
     const rows = await this.db.query(
       "INSERT INTO ai_usage(user_id,day,requests) VALUES ($1,(now() AT TIME ZONE 'UTC')::date,1) ON CONFLICT(user_id,day) DO UPDATE SET requests=ai_usage.requests+1 WHERE ai_usage.requests<$2 RETURNING requests",
       [owner, dailyLimit],
@@ -92,6 +93,9 @@ export class AiService {
             { role: 'user', content },
           ],
         }),
+      }).catch((error: unknown) => {
+        if (signal.aborted) throw error;
+        throw new ServiceUnavailableException('Start Ollama to use local AI.');
       });
       if (!response.ok)
         throw new ServiceUnavailableException(
@@ -99,6 +103,7 @@ export class AiService {
         );
       const data = await response.json();
       if (
+        !data ||
         data.done !== true ||
         data.done_reason === 'length' ||
         typeof data.message?.content !== 'string'
@@ -116,8 +121,6 @@ export class AiService {
           'Local AI timed out. Your draft is unchanged.',
         );
       if (error instanceof ServiceUnavailableException) throw error;
-      if (error instanceof TypeError && error.cause)
-        throw new ServiceUnavailableException('Start Ollama to use local AI.');
       throw new BadGatewayException(
         'Invalid AI suggestion. Your draft is unchanged.',
       );

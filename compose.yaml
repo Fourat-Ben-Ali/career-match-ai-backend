@@ -18,7 +18,7 @@ services:
       OLLAMA_NUM_PARALLEL: "1"
       OLLAMA_MAX_LOADED_MODELS: "1"
     volumes:
-      - "D:/CareerMatch/ollama-runtime/v0.40.22/runtime:/usr/local:ro"
+      - "${OLLAMA_RUNTIME_DIR:-D:/CareerMatch/ollama-runtime/v0.40.22/runtime}:/usr/local:ro"
       - "${OLLAMA_DATA_DIR:-D:/CareerMatch/ollama}:/root/.ollama"
   db:
     image: postgres:17
@@ -28,7 +28,7 @@ services:
       POSTGRES_DB: careermatch_ai
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env}
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
